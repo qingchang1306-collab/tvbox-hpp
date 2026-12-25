@@ -1,0 +1,14 @@
+{
+  "sites": [
+    {
+      "key": "hpp_huangguo",
+      "name": "黄果短剧(HPP转换)",
+      "type": 3,
+      "api": "https://raw.githubusercontent.com/qingchang1306-collab/tvbox-hpp/main/spiders/huangguo.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    }
+  ],
+  "lives": []
+}
