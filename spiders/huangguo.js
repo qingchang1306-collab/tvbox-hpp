@@ -776,116 +776,106 @@ const __factory = function (hg) {
 }
 
 
-// ===== HPP -> TVBox T3 JS spider adapter (sample: huangguo) =====
-class __PluginError extends Error { constructor(code, message, opts){ super(message||code); this.code=code; Object.assign(this, opts||{}); } }
-const __store = {};
-const __cookies = {};
-function __bytes(x){ if (typeof x==='string') return new TextEncoder().encode(x); return x instanceof Uint8Array ? x : new Uint8Array(x); }
-function __b64enc(x){ const b=__bytes(x); let s=''; for(let i=0;i<b.length;i++) s+=String.fromCharCode(b[i]); return btoa(s); }
-function __b64dec(t){ const s=atob(String(t).replace(/-/g,'+').replace(/_/g,'/')); const b=new Uint8Array(s.length); for(let i=0;i<s.length;i++) b[i]=s.charCodeAt(i); return b; }
-async function __sha(algo, data){ const name={'sha1':'SHA-1','sha256':'SHA-256','sha512':'SHA-512'}[algo]; if(!name) throw new __PluginError('UNSUPPORTED','digest '+algo); return new Uint8Array(await crypto.subtle.digest(name, __bytes(data))); }
-// synchronous digest fallback note: plugins using md5/sha sync need host crypto; huangguo sample does not.
-const __hg = {
+// ===== HPP -> XPTV adapter (for TVBox clients with XPTV script support, e.g. xiugou-tv) =====
+function __PluginError(code, message, opts){ var e=new Error(message||code); e.code=code; if(opts) for(var k in opts) e[k]=opts[k]; return e; }
+var __store = {};
+function __utf8enc(s){ s=String(s); var b=[]; for(var i=0;i<s.length;i++){ var c=s.charCodeAt(i); if(c<128) b.push(c); else if(c<2048){b.push(192|(c>>6),128|(c&63));} else if(c>=55296&&c<56320&&i+1<s.length){ var c2=s.charCodeAt(++i); var cp=65536+((c-55296)*1024)+(c2-56320); b.push(240|(cp>>18),128|((cp>>12)&63),128|((cp>>6)&63),128|(cp&63)); } else b.push(224|(c>>12),128|((c>>6)&63),128|(c&63)); } return new Uint8Array(b); }
+function __utf8dec(b){ var s=''; for(var i=0;i<b.length;){ var c=b[i++]; if(c<128) s+=String.fromCharCode(c); else if(c<224) s+=String.fromCharCode(((c&31)<<6)|(b[i++]&63)); else if(c<240) s+=String.fromCharCode(((c&15)<<12)|((b[i++]&63)<<6)|(b[i++]&63)); else { var cp=((c&7)<<18)|((b[i++]&63)<<12)|((b[i++]&63)<<6)|(b[i++]&63); cp-=65536; s+=String.fromCharCode(55296+(cp>>10),56320+(cp&1023)); } } return s; }
+function __bytes(x){ return typeof x==='string' ? __utf8enc(x) : (x instanceof Uint8Array ? x : new Uint8Array(x)); }
+var __B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function __b64enc(x){ var b=__bytes(x),s=''; for(var i=0;i<b.length;i+=3){ var a=b[i],c=i+1<b.length?b[i+1]:0,d=i+2<b.length?b[i+2]:0; s+=__B64[a>>2]+__B64[((a&3)<<4)|(c>>4)]+(i+1<b.length?__B64[((c&15)<<2)|(d>>6)]:'=')+(i+2<b.length?__B64[d&63]:'='); } return s; }
+function __b64dec(t){ t=String(t).replace(/-/g,'+').replace(/_/g,'/').replace(/[^A-Za-z0-9+/]/g,''); var b=[]; for(var i=0;i<t.length;i+=4){ var a=__B64.indexOf(t[i]),c=__B64.indexOf(t[i+1]||'A'),d=__B64.indexOf(t[i+2]||'A'),e=__B64.indexOf(t[i+3]||'A'); b.push((a<<2)|(c>>4)); if(t[i+2]) b.push(((c&15)<<4)|(d>>2)); if(t[i+3]) b.push(((d&3)<<6)|e); } return new Uint8Array(b); }
+var __hg = {
   PluginError: __PluginError,
-  env: { protocol: 1, platform: 'tvbox', app: { name: 'TVBox', version: 'adapter' }, features: [], media: { codecs: ['h264','hevc'] } },
-  endpoint: { current: null, url(p){ return p; } },
-  settings: { get(k){ const s=(__meta.settings||[]).find(x=>x.key===k); return s ? s.default : undefined; }, getAll(){ return {}; } },
-  log: { debug(){}, info(){}, warn(){}, error(){} },
+  env: { protocol: 1, platform: 'tvbox-xptv', app: { name: 'TVBox', version: 'adapter' }, features: [], media: { codecs: ['h264','hevc'] } },
+  endpoint: { current: null, url: function(p){ return p; } },
+  settings: { get: function(k){ var s=(__meta.settings||[]).filter(function(x){return x.key===k;})[0]; return s ? s.default : undefined; }, getAll: function(){ return {}; } },
+  log: { debug:function(){}, info:function(){}, warn:function(){}, error:function(){} },
   storage: {
-    async get(k){ return __store[k]; },
-    async set(k,v){ __store[k]=v; },
-    async delete(k){ delete __store[k]; },
-    async keys(p){ return Object.keys(__store).filter(k=>!p||k.startsWith(p)); },
-    async clear(){ for(const k in __store) delete __store[k]; }
+    get: function(k){ return Promise.resolve(__store[k]); },
+    set: function(k,v){ __store[k]=v; return Promise.resolve(); },
+    delete: function(k){ delete __store[k]; return Promise.resolve(); },
+    keys: function(p){ return Promise.resolve(Object.keys(__store).filter(function(k){return !p||k.indexOf(p)===0;})); },
+    clear: function(){ __store={}; return Promise.resolve(); }
   },
-  cookies: {
-    async get(){ return []; }, async set(){}, async clear(){}
-  },
+  cookies: { get:function(){return Promise.resolve([]);}, set:function(){return Promise.resolve();}, clear:function(){return Promise.resolve();} },
   codec: {
     base64Encode: __b64enc, base64Decode: __b64dec,
-    hexEncode(x){ return [...__bytes(x)].map(b=>b.toString(16).padStart(2,'0')).join(''); },
-    hexDecode(t){ const b=new Uint8Array(t.length/2); for(let i=0;i<b.length;i++) b[i]=parseInt(t.substr(i*2,2),16); return b; },
-    utf8Encode(t){ return new TextEncoder().encode(t); },
-    utf8Decode(b){ return new TextDecoder().decode(b); },
-    decodeText(b, cs){ return new TextDecoder(cs||'utf-8').decode(b); }
+    hexEncode: function(x){ return Array.prototype.map.call(__bytes(x),function(b){return ('0'+b.toString(16)).slice(-2);}).join(''); },
+    hexDecode: function(t){ var b=new Uint8Array(t.length/2); for(var i=0;i<b.length;i++) b[i]=parseInt(t.substr(i*2,2),16); return b; },
+    utf8Encode: __utf8enc, utf8Decode: __utf8dec,
+    decodeText: function(b){ return __utf8dec(b); }
   },
   crypto: {
-    digest(){ throw new __PluginError('UNSUPPORTED','sync digest not available in adapter'); },
-    hmac(){ throw new __PluginError('UNSUPPORTED','hmac not available in adapter'); },
-    aesEncrypt(){ throw new __PluginError('UNSUPPORTED','aes not available in adapter'); },
-    aesDecrypt(){ throw new __PluginError('UNSUPPORTED','aes not available in adapter'); },
-    randomBytes(n){ const b=new Uint8Array(n); crypto.getRandomValues(b); return b; },
-    randomUUID(){ return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c=='x'?r:(r&0x3|0x8)).toString(16);}); }
+    digest: function(){ throw __PluginError('UNSUPPORTED','sync digest not available in adapter'); },
+    hmac: function(){ throw __PluginError('UNSUPPORTED','hmac not available in adapter'); },
+    aesEncrypt: function(){ throw __PluginError('UNSUPPORTED','aes not available in adapter'); },
+    aesDecrypt: function(){ throw __PluginError('UNSUPPORTED','aes not available in adapter'); },
+    randomBytes: function(n){ var b=new Uint8Array(n); for(var i=0;i<n;i++) b[i]=Math.floor(Math.random()*256); return b; },
+    randomUUID: function(){ return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c=='x'?r:(r&0x3|0x8)).toString(16);}); }
   },
-  html: { parse(){ throw new __PluginError('UNSUPPORTED','html.parse not available in adapter'); } },
-  webview: { async open(){ throw new __PluginError('UNSUPPORTED','webview not available'); } },
+  html: { parse: function(){ throw __PluginError('UNSUPPORTED','html.parse not available in adapter'); } },
+  webview: { open: function(){ return Promise.reject(__PluginError('UNSUPPORTED','webview not available')); } },
   http: {
-    async fetch(r){
-      let url = r.url;
-      if (r.query) { const qs = Object.entries(r.query).filter(([k,v])=>v!==undefined).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&'); if (qs) url += (url.includes('?')?'&':'?') + qs; }
-      const headers = Object.assign({}, __meta.defaultHeaders||{}, r.headers||{});
-      let body;
-      if (r.body !== undefined) {
-        if (typeof r.body === 'string' || r.body instanceof Uint8Array) body = r.body;
-        else if (r.body.json !== undefined) { body = JSON.stringify(r.body.json); if(!headers['Content-Type']) headers['Content-Type']='application/json'; }
-        else if (r.body.form) { body = new URLSearchParams(r.body.form).toString(); if(!headers['Content-Type']) headers['Content-Type']='application/x-www-form-urlencoded'; }
+    fetch: function(r){
+      var url=r.url;
+      if (r.query) { var qs=Object.keys(r.query).filter(function(k){return r.query[k]!==undefined;}).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(r.query[k]);}).join('&'); if(qs) url+=(url.indexOf('?')>=0?'&':'?')+qs; }
+      var headers={}; var dh=__meta.defaultHeaders||{}; for(var k in dh) headers[k]=dh[k]; var rh=r.headers||{}; for(var k2 in rh) headers[k2]=rh[k2];
+      var body;
+      if (r.body!==undefined) {
+        if (typeof r.body==='string') body=r.body;
+        else if (r.body.json!==undefined) { body=JSON.stringify(r.body.json); if(!headers['Content-Type']) headers['Content-Type']='application/json'; }
+        else if (r.body.form) { body=Object.keys(r.body.form).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(r.body.form[k]);}).join('&'); if(!headers['Content-Type']) headers['Content-Type']='application/x-www-form-urlencoded'; }
       }
-      const res = await fetch(url, { method: r.method||'GET', headers, body, redirect: r.redirect==='manual'?'manual':'follow' });
-      const text = await res.text();
-      let data = text;
-      if (r.responseType === 'json') { try { data = JSON.parse(text); } catch(e){ throw new __PluginError('UPSTREAM_CHANGED','response is not JSON'); } }
-      else if (r.responseType === 'bytes') data = new TextEncoder().encode(text);
-      const hdrs = {}; res.headers.forEach((v,k)=>{ hdrs[k.toLowerCase()]=v; });
-      return { status: res.status, ok: res.ok, url: res.url, headers: hdrs, setCookies: [], data, fromCache: false };
+      var method=(r.method||'GET').toLowerCase();
+      var p = method==='get' ? $fetch.get(url,{headers:headers}) : $fetch[method](url,body,{headers:headers});
+      return p.then(function(res){
+        var text = typeof res.data==='string' ? res.data : JSON.stringify(res.data);
+        var data=text;
+        if (r.responseType==='json') { try { data=JSON.parse(text); } catch(e){ throw __PluginError('UPSTREAM_CHANGED','response is not JSON'); } }
+        else if (r.responseType==='bytes') data=__utf8enc(text);
+        return { status: res.status, ok: res.status>=200&&res.status<300, url: res.url||url, headers: res.headers||{}, setCookies: [], data: data, fromCache: false };
+      });
     }
   }
 };
-let __plugin = null;
-async function __getPlugin(){ if (!__plugin) __plugin = await __factory(__hg); return __plugin; }
-const __ctx = { signal: undefined };
-function __vod(it){ return { vod_id: String(it.id), vod_name: it.title||'', vod_pic: (it.cover && (it.cover.url||it.cover))||'', vod_remarks: it.badge||(it.episodeCount?('共'+it.episodeCount+'集'):'')||'' }; }
-async function init(cfg){ await __getPlugin(); }
-async function home(filter){
-  const p = await __getPlugin(); let classes = [];
-  if (p.catalog && p.catalog.getCategories) { try { const cats = await p.catalog.getCategories({}, __ctx); classes = (cats||[]).map(c=>({ type_id: String(c.id), type_name: c.label||c.name||String(c.id) })); } catch(e){} }
-  return JSON.stringify({ class: classes, filters: {} });
+var __plugin=null;
+function __getPlugin(){ if(__plugin) return Promise.resolve(__plugin); return Promise.resolve(__factory(__hg)).then(function(p){ __plugin=p; return p; }); }
+var __ctx={ signal: undefined };
+function __card(it){ return { vod_id: String(it.id), vod_name: it.title||'', vod_pic: (it.cover&&(it.cover.url||it.cover))||'', vod_remarks: it.badge||(it.episodeCount?('共'+it.episodeCount+'集'):'')||'', ext: { id: String(it.id) } }; }
+async function getConfig(){
+  var p=await __getPlugin(); var tabs=[];
+  if (p.catalog&&p.catalog.getCategories) { try { var cats=await p.catalog.getCategories({},__ctx); tabs=(cats||[]).map(function(c){ return { name: c.label||c.name||String(c.id), ext: { id: String(c.id) } }; }); } catch(e){} }
+  return JSON.stringify({ tabs: tabs });
 }
-async function homeVod(){
-  const p = await __getPlugin(); let list = [];
-  try {
-    if (p.home && p.home.getSections) { const r = await p.home.getSections({}, __ctx); for (const s of (r.items||[])) for (const it of (s.items||[])) list.push(__vod(it)); }
-    else if (p.feed && p.feed.list) { const r = await p.feed.list({}, __ctx); list = (r.items||[]).map(__vod); }
-  } catch(e){}
-  return JSON.stringify({ list: list.slice(0,60) });
+async function getCards(ext){
+  var a=typeof ext==='string'?JSON.parse(ext):(ext||{});
+  var p=await __getPlugin();
+  var r=await p.catalog.list({ categoryId: String(a.id), cursor: String(a.page||1) },__ctx);
+  return JSON.stringify({ list: (r.items||[]).map(__card) });
 }
-async function category(tid, pg, filter, extend){
-  const p = await __getPlugin();
-  const r = await p.catalog.list({ categoryId: String(tid), cursor: String(pg||1) }, __ctx);
-  const list = (r.items||[]).map(__vod);
-  return JSON.stringify({ list, page: Number(pg||1), pagecount: r.next ? Number(pg||1)+1 : Number(pg||1), limit: list.length, total: r.total||list.length });
+async function getTracks(ext){
+  var a=typeof ext==='string'?JSON.parse(ext):(ext||{});
+  var p=await __getPlugin();
+  var d=await p.media.getDetail({ id: String(a.id) },__ctx);
+  var list=(d.playlists||[]).map(function(pl){
+    return { title: pl.title||pl.label||'播放', tracks: (pl.episodes||[]).map(function(ep){
+      return { name: ep.label||ep.title||String(ep.id), ext: { mediaId: String(a.id), episodeId: String(ep.id), playlistId: pl.id } };
+    }) };
+  });
+  return JSON.stringify({ list: list });
 }
-async function detail(id){
-  const p = await __getPlugin();
-  const d = await p.media.getDetail({ id: String(id) }, __ctx);
-  const froms = [], urls = [];
-  for (const pl of (d.playlists||[])) {
-    froms.push(pl.title||pl.label||'播放');
-    urls.push((pl.episodes||[]).map(ep=> (ep.label||ep.title||ep.id) + '$' + encodeURIComponent(JSON.stringify({ mediaId: String(id), episodeId: String(ep.id), playlistId: pl.id }))).join('#'));
-  }
-  return JSON.stringify({ list: [{ vod_id: String(id), vod_name: d.title||'', vod_pic: (d.cover&&(d.cover.url||d.cover))||'', vod_content: d.description||'', vod_play_from: froms.join('$$$'), vod_play_url: urls.join('$$$') }] });
+async function getPlayinfo(ext){
+  var a=typeof ext==='string'?JSON.parse(ext):(ext||{});
+  var p=await __getPlugin();
+  var r=await p.media.resolvePlayback({ mediaId:a.mediaId, episodeId:a.episodeId, playlistId:a.playlistId, reason:'play', codecs:['h264','hevc'] },__ctx);
+  var s=(r.streams||[]).filter(function(x){return x.kind==='media';})[0]||(r.streams||[])[0]||{};
+  return JSON.stringify({ urls: s.url?[s.url]:[], headers: s.headers?[s.headers]:[] });
 }
-async function play(flag, id, flags){
-  const p = await __getPlugin();
-  const a = JSON.parse(decodeURIComponent(id));
-  const r = await p.media.resolvePlayback({ mediaId: a.mediaId, episodeId: a.episodeId, playlistId: a.playlistId, reason: 'play', codecs: ['h264','hevc'] }, __ctx);
-  const s = (r.streams||[]).find(x=>x.kind==='media') || (r.streams||[])[0] || {};
-  return JSON.stringify({ parse: 0, url: s.url||'', header: s.headers||{} });
+async function search(ext){
+  var a=typeof ext==='string'?JSON.parse(ext):(ext||{});
+  var p=await __getPlugin();
+  if(!p.search||!p.search.search) return JSON.stringify({ list: [] });
+  var r=await p.search.search({ query: a.text||a.wd||'', cursor: String(a.page||1) },__ctx);
+  return JSON.stringify({ list: (r.items||[]).map(__card) });
 }
-async function search(wd, quick, pg){
-  const p = await __getPlugin();
-  if (!p.search || !p.search.search) return JSON.stringify({ list: [] });
-  const r = await p.search.search({ query: wd, cursor: String(pg||1) }, __ctx);
-  return JSON.stringify({ list: (r.items||[]).map(__vod) });
-}
-function __jsEvalReturn(){ return { init, home, homeVod, category, detail, play, search }; }
-if (typeof module !== 'undefined' && module.exports) module.exports = __jsEvalReturn();
