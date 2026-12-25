@@ -844,15 +844,22 @@ function __getPlugin(){ if(__plugin) return Promise.resolve(__plugin); return Pr
 var __ctx={ signal: undefined };
 function __card(it){ return { vod_id: String(it.id), vod_name: it.title||'', vod_pic: (it.cover&&(it.cover.url||it.cover))||'', vod_remarks: it.badge||(it.episodeCount?('共'+it.episodeCount+'集'):'')||'', ext: { id: String(it.id) } }; }
 async function getConfig(){
-  var p=await __getPlugin(); var tabs=[];
-  if (p.catalog&&p.catalog.getCategories) { try { var cats=await p.catalog.getCategories({},__ctx); tabs=(cats||[]).map(function(c){ return { name: c.label||c.name||String(c.id), ext: { id: String(c.id) } }; }); } catch(e){} }
+  var tabs=[{name:'全部',ext:{id:'all'}},{name:'AI短剧',ext:{id:'24'}},{name:'AI漫剧',ext:{id:'25'}},{name:'AI换脸',ext:{id:'26'}},{name:'AI魔改',ext:{id:'27'}}];
+  try {
+    var p=await __getPlugin();
+    if (p.catalog&&p.catalog.getCategories) { var cats=await p.catalog.getCategories({},__ctx); if(cats&&cats.length) tabs=cats.map(function(c){ return { name: c.label||c.name||String(c.id), ext: { id: String(c.id) } }; }); }
+  } catch(e) { tabs=[{name:'错误:'+String(e&&e.message||e),ext:{id:'all'}}]; }
   return JSON.stringify({ tabs: tabs });
 }
 async function getCards(ext){
   var a=typeof ext==='string'?JSON.parse(ext):(ext||{});
   var p=await __getPlugin();
-  var r=await p.catalog.list({ categoryId: String(a.id), cursor: String(a.page||1) },__ctx);
-  return JSON.stringify({ list: (r.items||[]).map(__card) });
+  try {
+    var r=await p.catalog.list({ categoryId: String(a.id), cursor: String(a.page||1) },__ctx);
+    return JSON.stringify({ list: (r.items||[]).map(__card) });
+  } catch(e) {
+    return JSON.stringify({ list: [{ vod_id:'err', vod_name:'加载失败: '+String(e&&e.message||e), vod_pic:'', vod_remarks:'', ext:{id:'all'} }] });
+  }
 }
 async function getTracks(ext){
   var a=typeof ext==='string'?JSON.parse(ext):(ext||{});
